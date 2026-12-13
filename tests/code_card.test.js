@@ -14,3 +14,16 @@ describe('code card', () => {
     assert.match(codeCardHTML({ ...ok, code: 'a < b' }), /a &lt; b/);
   });
 });
+
+it('keeps markers inside Python strings apart from real comments', () => {
+  const html = codeCardHTML({ ...ok, code: String.raw`label = "a\"#b" # note` });
+  assert.ok(html.includes(String.raw`<i class="s">"a\"#b"</i>`));
+  assert.ok(html.includes('<i class="c"># note</i>'));
+});
+
+it('handles SQL doubled quotes and highlights only the real comment', () => {
+  const html = codeCardHTML({ ...ok, language: 'sql', code: "SELECT 'don''t -- split' AS msg -- note" });
+  assert.ok(html.includes('<i class="k">SELECT</i>'));
+  assert.ok(html.includes('<i class="s">\'don\'\'t -- split\'</i>'));
+  assert.ok(html.includes('<i class="c">-- note</i>'));
+});
