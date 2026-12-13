@@ -66,26 +66,29 @@ const PY_KW = /\b(def|class|return|if|elif|else|for|in|with|as|import|from|try|e
 const SQL_KW = /\b(SELECT|FROM|WHERE|JOIN|LEFT|RIGHT|INNER|ON|WITH|AS|ORDER|BY|LIMIT|GROUP|AND|OR|NOT|IN|CREATE|INDEX|USING|OVER|PARTITION|ROW_NUMBER|COALESCE|DESC|ASC|FULL|OUTER|UNION|ALL|INSERT|INTO|VALUES|UPDATE|SET)\b/i;
 
 function highlightLine(line, lang) {
-  const kw = lang === 'sql' ? SQL_KW : PY_KW;
-  const cm = lang === 'sql' ? '--' : '#';
-  const ci = line.indexOf(cm);
-  const code = ci === -1 ? line : line.slice(0, ci);
-  const comment = ci === -1 ? '' : line.slice(ci);
-  const re = new RegExp(`('[^']*'|"[^"]*")|(\\b\\d+(?:\\.\\d+)?\\b)|${kw.source}|(\\b[A-Za-z_]\\w*)(?=\\()`, 'gi');
+  const sql = lang === 'sql';
+  const kw = sql ? SQL_KW : PY_KW;
+  const quoted = sql
+    ? String.raw`'(?:''|[^'])*'|"(?:""|[^"])*"`
+    : String.raw`'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"`;
+  const marker = sql ? '--' : '#';
+  const re = new RegExp(
+    `(${quoted})|(${marker}.*)|(\\b\\d+(?:\\.\\d+)?\\b)|${kw.source}|(\\b[A-Za-z_]\\w*)(?=\\()`,
+    sql ? 'gi' : 'g',
+  );
   let out = '';
   let last = 0;
-  for (const m of code.matchAll(re)) {
-    out += esc(code.slice(last, m.index));
+  for (const m of line.matchAll(re)) {
+    out += esc(line.slice(last, m.index));
     const tok = esc(m[0]);
     if (m[1]) out += `<i class="s">${tok}</i>`;
-    else if (m[2]) out += `<i class="n">${tok}</i>`;
-    else if (m[3]) out += `<i class="k">${tok}</i>`;
+    else if (m[2]) out += `<i class="c">${tok}</i>`;
+    else if (m[3]) out += `<i class="n">${tok}</i>`;
+    else if (m[4]) out += `<i class="k">${tok}</i>`;
     else out += `<i class="f">${tok}</i>`;
     last = m.index + m[0].length;
   }
-  out += esc(code.slice(last));
-  if (comment) out += `<i class="c">${esc(comment)}</i>`;
-  return out;
+  return out + esc(line.slice(last));
 }
 
 export function codeCardHTML({ filename, language, code, caption, rtl = true }) {
